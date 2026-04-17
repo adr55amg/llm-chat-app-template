@@ -56,6 +56,17 @@ async function handleChatRequest(
   request: Request,
   env: Env,
 ): Promise<Response> {
+  // Validate API token if configured
+  if (env.API_TOKEN) {
+    const authHeader = request.headers.get("Authorization");
+    const token = authHeader?.startsWith("Bearer ")
+      ? authHeader.slice(7)
+      : null;
+    if (token !== env.API_TOKEN) {
+      return new Response("Unauthorized", { status: 401 });
+    }
+  }
+
   try {
     // Parse JSON request body
     const { messages = [] } = (await request.json()) as {

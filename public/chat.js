@@ -9,6 +9,9 @@ const chatMessages = document.getElementById("chat-messages");
 const userInput = document.getElementById("user-input");
 const sendButton = document.getElementById("send-button");
 const typingIndicator = document.getElementById("typing-indicator");
+const apiTokenInput = document.getElementById("api-token");
+const saveTokenButton = document.getElementById("save-token");
+const tokenStatus = document.getElementById("token-status");
 
 // Chat state
 let chatHistory = [
@@ -19,6 +22,23 @@ let chatHistory = [
   },
 ];
 let isProcessing = false;
+
+// Load saved token from localStorage
+let apiToken = localStorage.getItem("api_token") || "";
+if (apiToken) {
+  apiTokenInput.value = apiToken;
+  tokenStatus.textContent = "Token saved";
+}
+
+// Save token to localStorage on button click
+saveTokenButton.addEventListener("click", () => {
+  apiToken = apiTokenInput.value.trim();
+  localStorage.setItem("api_token", apiToken);
+  tokenStatus.textContent = apiToken ? "Token saved" : "Token cleared";
+  setTimeout(() => {
+    tokenStatus.textContent = "";
+  }, 2000);
+});
 
 // Auto-resize textarea as user types
 userInput.addEventListener("input", function () {
@@ -74,18 +94,33 @@ async function sendMessage() {
     // Scroll to bottom
     chatMessages.scrollTop = chatMessages.scrollHeight;
 
+    // Build request headers
+    const headers = { "Content-Type": "application/json" };
+    if (apiToken) {
+      headers["Authorization"] = `Bearer ${apiToken}`;
+    }
+
     // Send request to API
     const response = await fetch("/api/chat", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify({
         messages: chatHistory,
       }),
     });
 
-    // Handle errors
+    // Handle authentication error
+    if (response.status === 401) {
+      chatMessages.removeChild(assistantMessageEl);
+      addMessageToChat(
+        "assistant",
+        "Authentication required. Please enter a valid API token above.",
+      );
+      chatHistory.pop();
+      return;
+    }
+
+    // Handle other errors
     if (!response.ok) {
       throw new Error("Failed to get response");
     }
